@@ -2,10 +2,19 @@ import { useState, useEffect } from "react";
 import SummaryCard from "./components/SummaryCard";
 import BookGrid from "./components/BookGrid";
 
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip
+} from "recharts";
+
 function App() {
   const [searchInput, setSearchInput] = useState("");
   const [filterYear, setFilterYear] = useState("all");
-  const [titleLengthFilter, setTitleLengthFilter] = useState("all"); // NEW FILTER
+  const [titleLengthFilter, setTitleLengthFilter] = useState("all");
   const [books, setBooks] = useState([]);
 
   // Fetch fantasy books
@@ -13,7 +22,7 @@ function App() {
     const fetchBooks = async () => {
       try {
         const response = await fetch(
-          "https://openlibrary.org/subjects/fantasy.json?limit=50"
+          "https://openlibrary.org/subjects/fiction.json?limit=50"
         );
         const data = await response.json();
 
@@ -23,6 +32,7 @@ function App() {
           author: book.authors?.[0]?.name || "Unknown Author",
           year: book.first_publish_year || "N/A",
           cover: book.cover_id || null,
+          subjects: book.subject || [],   
         }));
 
         setBooks(formattedBooks);
@@ -82,15 +92,62 @@ function App() {
 
   const averageYear =
     validYears.length > 0
-      ? Math.round(validYears.reduce((sum, y) => sum + y, 0) / validYears.length)
+      ? Math.round(
+          validYears.reduce((sum, y) => sum + y, 0) / validYears.length
+        )
       : "—";
 
   const oldestYear =
     validYears.length > 0 ? Math.min(...validYears) : "—";
 
+  // ============================
+  // CHART DATA
+  // ============================
+
+  // ⭐ Chart 1: Books by Decade
+  const decadeCounts = {};
+  books.forEach((book) => {
+    if (book.year !== "N/A") {
+      const decadeStart = Math.floor(book.year / 10) * 10;
+      const label = `${decadeStart}s`;
+      decadeCounts[label] = (decadeCounts[label] || 0) + 1;
+    }
+  });
+
+  const decadeData = Object.keys(decadeCounts)
+    .map((decade) => ({
+      decade,
+      count: decadeCounts[decade],
+    }))
+    .sort((a, b) => parseInt(a.decade) - parseInt(b.decade));
+
+  // ⭐ Chart 2: Books by Title Length
+  const titleLengthBuckets = {
+    "0–10": 0,
+    "11–20": 0,
+    "21–30": 0,
+    "31–40": 0,
+    "41+": 0,
+  };
+
+  books.forEach((book) => {
+    const len = book.title.length;
+
+    if (len <= 10) titleLengthBuckets["0–10"] += 1;
+    else if (len <= 20) titleLengthBuckets["11–20"] += 1;
+    else if (len <= 30) titleLengthBuckets["21–30"] += 1;
+    else if (len <= 40) titleLengthBuckets["31–40"] += 1;
+    else titleLengthBuckets["41+"] += 1;
+  });
+
+  const titleLengthData = Object.keys(titleLengthBuckets).map((bucket) => ({
+    bucket,
+    count: titleLengthBuckets[bucket],
+  }));
+
   return (
     <div className="app-container">
-      <h1 className="title">Fantasy Book Explorer</h1>
+      <h1 className="title">Fiction Book Explorer</h1>
 
       {/* Summary Section */}
       <div className="summary-section">
@@ -172,6 +229,33 @@ function App() {
 
       {/* BookGrid receives SEARCHED + FILTERED books */}
       <BookGrid books={finalBooks} />
+
+      {/* ============================
+          CHARTS SECTION
+      ============================ */}
+      <div className="charts-section">
+
+        {/* ⭐ Chart 1: Books by Decade */}
+        <h2 className="chart-title">Books by Decade</h2>
+        <BarChart width={800} height={300} data={decadeData}>
+          <CartesianGrid strokeDasharray="3 3" />
+          <XAxis dataKey="decade" />
+          <YAxis />
+          <Tooltip />
+          <Bar dataKey="count" fill="#C9A66B" />
+        </BarChart>
+
+        {/* ⭐ Chart 2: Books by Title Length */}
+        <h2 className="chart-title">Books by Title Length</h2>
+        <BarChart width={800} height={300} data={titleLengthData}>
+          <CartesianGrid strokeDasharray="3 3" />
+          <XAxis dataKey="bucket" />
+          <YAxis />
+          <Tooltip />
+          <Bar dataKey="count" fill="#5A3E2B" />
+        </BarChart>
+
+      </div>
     </div>
   );
 }
